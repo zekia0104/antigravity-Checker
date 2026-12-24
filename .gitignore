@@ -1,0 +1,15 @@
+# Runtime browser profile & caches (MUST NOT be committed)
+.app_window_profile/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Optional local user overrides
+config.json
+
+# OS & shortcut artifacts
+*.lnk
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

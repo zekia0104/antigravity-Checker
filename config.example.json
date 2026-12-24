@@ -1,0 +1,7 @@
+{
+  "_comment": "可选配置文件：复制并重命名为 config.json 后生效（config.json 已加入 .gitignore，不会上传到 GitHub）",
+  "proxy_host": "127.0.0.1",
+  "proxy_port": 7890,
+  "antigravity_exe": "",
+  "proxy_client_exe": ""
+}

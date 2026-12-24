@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity-Checker · 反重力起飞前体检中心</title>
+  <style>
+    :root {
+      --bg-0: #090814;
+      --bg-1: #121028;
+      --card: rgba(25, 22, 52, 0.72);
+      --card-hover: rgba(34, 30, 68, 0.86);
+      --border: rgba(167, 139, 250, 0.18);
+      --text-0: #f5f3ff;
+      --text-1: #c4b5fd;
+      --text-2: #94a3b8;
+      --accent: #a78bfa;
+      --accent-2: #6366f1;
+      --pass: #34d399;
+      --pass-bg: rgba(16, 185, 129, 0.14);
+      --pass-bd: rgba(52, 211, 153, 0.42);
+      --warn: #fbbf24;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-bd: rgba(251, 191, 36, 0.44);
+      --fail: #fb7185;
+      --fail-bg: rgba(244, 63, 94, 0.16);
+      --fail-bd: rgba(251, 113, 133, 0.50);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text-0);
+      background:
+        radial-gradient(ellipse 75% 55% at 15% 10%, rgba(124, 58, 237, 0.28), transparent 60%),
+        radial-gradient(ellipse 65% 50% at 88% 15%, rgba(79, 70, 229, 0.24), transparent 58%),
+        radial-gradient(ellipse 70% 55% at 50% 100%, rgba(168, 85, 247, 0.16), transparent 60%),
+        linear-gradient(160deg, var(--bg-0) 0%, var(--bg-1) 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding-bottom: 92px;
+    }
+
+    /* Subtle starfield */
+    .stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(1.4px 1.4px at 12% 24%, rgba(255,255,255,0.75), transparent),
+        radial-gradient(1px 1px at 28% 68%, rgba(216,180,254,0.7), transparent),
+        radial-gradient(1.5px 1.5px at 44% 18%, rgba(255,255,255,0.65), transparent),
+        radial-gradient(1px 1px at 67% 36%, rgba(196,181,253,0.7), transparent),
+        radial-gradient(1.6px 1.6px at 84% 22%, rgba(255,255,255,0.8), transparent),
+        radial-gradient(1.2px 1.2px at 78% 76%, rgba(165,180,252,0.65), transparent),
+        radial-gradient(1px 1px at 92% 52%, rgba(255,255,255,0.6), transparent),
+        radial-gradient(1.3px 1.3px at 18% 86%, rgba(233,213,255,0.65), transparent);
+      opacity: 0.7;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 22px 24px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #8b5cf6, #4f46e5);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      box-shadow: 0 8px 24px rgba(139, 92, 246, 0.35);
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .brand h1 {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-1);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .readonly-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.32);
+      color: #6ee7b7;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+    .privacy-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(25, 22, 52, 0.78);
+      border: 1px solid rgba(167, 139, 250, 0.28);
+      cursor: pointer;
+      user-select: none;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-1);
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+    .privacy-switch:hover {
+      border-color: rgba(167, 139, 250, 0.55);
+      background: rgba(39, 34, 78, 0.88);
+    }
+    .privacy-switch.active {
+      border-color: rgba(52, 211, 153, 0.50);
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+    }
+    .privacy-switch input { display: none; }
+    .switch-track {
+      width: 30px;
+      height: 17px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.35);
+      position: relative;
+      transition: background 0.2s ease;
+      flex-shrink: 0;
+    }
+    .switch-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #f8fafc;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+    .privacy-switch.active .switch-track { background: #10b981; }
+    .privacy-switch.active .switch-thumb { transform: translateX(13px); }
+    .header-meta {
+      text-align: right;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+    .header-meta strong {
+      color: var(--text-0);
+      font-weight: 600;
+    }
+
+    /* Hero verdict card */
+    .verdict {
+      position: relative;
+      border-radius: 18px;
+      padding: 18px 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      margin-bottom: 16px;
+      transition: border-color 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .verdict.state-go {
+      border-color: var(--pass-bd);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(25, 22, 52, 0.85));
+      box-shadow: 0 12px 32px rgba(16, 185, 129, 0.12);
+    }
+    .verdict.state-caution {
+      border-color: var(--warn-bd);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(25, 22, 52, 0.85));
+      box-shadow: 0 12px 32px rgba(245, 158, 11, 0.12);
+    }
+    .verdict.state-block {
+      border-color: var(--fail-bd);
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.18), rgba(25, 22, 52, 0.88));
+      box-shadow: 0 12px 32px rgba(244, 63, 94, 0.16);
+    }
+
+    .verdict-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .verdict-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .verdict-lamp {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      flex-shrink: 0;
+      background: rgba(167, 139, 250, 0.15);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+    }
+    .state-go .verdict-lamp { background: var(--pass-bg); border-color: var(--pass-bd); }
+    .state-caution .verdict-lamp { background: var(--warn-bg); border-color: var(--warn-bd); }
+    .state-block .verdict-lamp { background: var(--fail-bg); border-color: var(--fail-bd); }
+
+    .verdict-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      background: rgba(167, 139, 250, 0.18);
+      color: var(--text-1);
+    }
+    .state-go .verdict-badge { background: var(--pass-bg); color: var(--pass); }
+    .state-caution .verdict-badge { background: var(--warn-bg); color: var(--warn); }
+    .state-block .verdict-badge { background: var(--fail-bg); color: var(--fail); }
+
+    .verdict-headline {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .verdict-hint {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+
+    .counters {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .counter-chip {
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(255,255,255,0.08);
+      min-width: 58px;
+      text-align: center;
+    }
+    .counter-chip span { display: block; font-size: 10px; font-weight: 500; color: var(--text-2); }
+    .counter-chip.c-pass { color: var(--pass); }
+    .counter-chip.c-warn { color: var(--warn); }
+    .counter-chip.c-fail { color: var(--fail); }
+
+    /* Progress bar */
+    .progress-wrap {
+      margin-top: 14px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #8b5cf6, #38bdf8, #34d399);
+      transition: width 0.35s ease;
+    }
+
+    /* Quick Telemetry Strip */
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .tele-box {
+      background: rgba(11, 10, 26, 0.58);
+      border: 1px solid rgba(167, 139, 250, 0.14);
+      border-radius: 12px;
+      padding: 9px 11px;
+    }
+    .tele-label {
+      font-size: 11px;
+      color: var(--text-2);
+      margin-bottom: 3px;
+    }
+    .tele-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-0);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Cards grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      backdrop-filter: blur(12px);
+      transition: transform 0.2s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+    .card:hover { background: var(--card-hover); }
+    .card.full-span { grid-column: 1 / -1; }
+    .card.s-pass { border-color: rgba(52, 211, 153, 0.28); }
+    .card.s-warn { border-color: rgba(251, 191, 36, 0.38); }
+    .card.s-fail { border-color: rgba(251, 113, 133, 0.48); background: rgba(45, 18, 38, 0.72); }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .card-emoji { font-size: 16px; flex-shrink: 0; }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .ms-tag {
+      font-size: 11px;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .pill-pending { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+    .pill-pass { background: var(--pass-bg); color: var(--pass); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); }
+    .pill-fail { background: var(--fail-bg); color: var(--fail); }
+
+    .card-summary {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-0);
+      line-height: 1.45;
+    }
+    .card-advice {
+      font-size: 12px;
+      color: var(--text-2);
+      margin-top: 4px;
+      line-height: 1.45;
+    }
+    .s-fail .card-advice { color: #fda4af; }
+    .s-warn .card-advice { color: #fde68a; }
+
+    .details-toggle {
+      margin-top: 9px;
+      background: none;
+      border: none;
+      color: var(--text-1);
+      font-size: 11.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 0;
+      opacity: 0.85;
+    }
+    .details-toggle:hover { opacity: 1; text-decoration: underline; }
+    .details-box {
+      display: none;
+      margin-top: 8px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(8, 7, 20, 0.65);
+      border: 1px solid rgba(255,255,255,0.07);
+      font-family: "Cascadia Mono", "Consolas", "Microsoft YaHei UI", monospace;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+    .details-box.open { display: block; }
+    .details-box div { word-break: break-all; }
+
+    /* Spinning animation */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin {
+      display: inline-block;
+      animation: spin 1.1s linear infinite;
+    }
+
+    /* Sticky bottom bar */
+    .footer-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 10;
+      background: rgba(11, 10, 26, 0.88);
+      backdrop-filter: blur(18px);
+      border-top: 1px solid rgba(167, 139, 250, 0.22);
+      padding: 13px 22px;
+    }
+    .footer-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button.btn {
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.14s ease, filter 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    button.btn:active:not(:disabled) { transform: scale(0.97); }
+    button.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: rgba(167, 139, 250, 0.14);
+      border-color: rgba(167, 139, 250, 0.30);
+      color: var(--text-0);
+    }
+    .btn-secondary:hover:not(:disabled) { background: rgba(167, 139, 250, 0.24); }
+
+    .btn-launch {
+      padding: 11px 22px;
+      font-size: 14px;
+      color: #fff;
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 6px 22px rgba(16, 185, 129, 0.38);
+    }
+    .btn-launch:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-launch.warn-mode {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.34);
+    }
+    .btn-launch.danger-mode {
+      background: linear-gradient(135deg, #f43f5e, #be123c);
+      box-shadow: 0 6px 20px rgba(244, 63, 94, 0.30);
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-2);
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-label.danger-text { color: #fda4af; font-weight: 600; }
+    .check-label input { accent-color: #a78bfa; width: 14px; height: 14px; cursor: pointer; }
+
+    .toast {
+      position: fixed;
+      top: 18px;
+      right: 22px;
+      z-index: 30;
+      padding: 10px 15px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      background: rgba(17, 24, 39, 0.94);
+      border: 1px solid rgba(167, 139, 250, 0.42);
+      color: var(--text-0);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 780px) {
+      .grid { grid-template-columns: 1fr; }
+      .telemetry-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="stars"></div>
+  <div id="toast" class="toast"></div>
+
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon">🐾</div>
+        <div>
+          <h1>Antigravity-Checker</h1>
+          <div class="brand-sub">
+            <span class="readonly-pill">🔒 纯只读体检 · 绝不改动反重力文件</span>
+            <span>登录前排雷 403 / 超时 / EOF / 地区漂移</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-right">
+        <label id="privacySwitch" class="privacy-switch" title="一键隐藏界面中的所有 IP 信息，方便截图分享">
+          <input type="checkbox" id="chkHideIp" onchange="toggleHideIp()" />
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+          <span id="hideIpLabel">隐藏 IP</span>
+        </label>
+        <div class="header-meta">
+          <div>检测时间：<strong id="checkedAt">检测中...</strong></div>
+          <div>总耗时：<strong id="totalMs">-</strong></div>
+        </div>
+      </div>
+    </header>
+
+    <section id="verdictBox" class="verdict">
+      <div class="verdict-top">
+        <div class="verdict-left">
+          <div id="verdictLamp" class="verdict-lamp"><span class="spin">✦</span></div>
+          <div>
+            <div id="verdictBadge" class="verdict-badge">正在执行 7 项起飞前体检...</div>
+            <div id="verdictHeadline" class="verdict-headline">猫猫正在逐项检查代理、TUN、出口纯度与 Google 握手稳定性...</div>
+            <div id="verdictHint" class="verdict-hint">大约需要 3~5 秒，体检完成前请先不要启动 Antigravity 哦~</div>
+          </div>
+        </div>
+        <div class="counters">
+          <div class="counter-chip c-pass"><strong id="cntPass">0</strong><span>通过</span></div>
+          <div class="counter-chip c-warn"><strong id="cntWarn">0</strong><span>提醒</span></div>
+          <div class="counter-chip c-fail"><strong id="cntFail">0</strong><span>拦截</span></div>
+        </div>
+      </div>
+
+      <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+
+      <div class="telemetry-strip">
+        <div class="tele-box">
+          <div class="tele-label">出口 IP</div>
+          <div id="teleIp" class="tele-val">探测中...</div>
+        </div>
+        <div class="tele-box">
+          <div class="tele-label">Google 定位 (GL)</div>
+          <div id="teleGeo" class="tele-val">探测中...</div>
+        </div>
+        <div class="tele-box">
+          <div class="tele-label">当前节点</div>
+          <div id="teleNode" class="tele-val">读取中...</div>
+        </div>
+        <div class="tele-box">
+          <div class="tele-label">并发握手 / 保活</div>
+          <div id="teleStress" class="tele-val">压测中...</div>
+        </div>
+        <div class="tele-box">
+          <div class="tele-label">防泄漏状态</div>
+          <div id="teleLeak" class="tele-val">审计中...</div>
+        </div>
+      </div>
+    </section>
+
+    <main id="cardsGrid" class="grid"></main>
+  </div>
+
+  <footer class="footer-bar">
+    <div class="footer-inner">
+      <div class="btn-group">
+        <button id="btnRecheck" class="btn btn-secondary" onclick="startCheck()">🔄 重新体检</button>
+        <button id="btnProxyClient" class="btn btn-secondary" onclick="openProxyClient()">☁️ 打开代理客户端</button>
+      </div>
+      <div class="btn-group">
+        <label id="forceWrap" class="check-label danger-text" style="display:none;">
+          <input type="checkbox" id="chkForce" onchange="syncLaunchButton()" />
+          我已知晓风险，仍强制启动
+        </label>
+        <label class="check-label">
+          <input type="checkbox" id="chkCloseAfter" checked />
+          启动后自动关闭本窗口
+        </label>
+        <button id="btnLaunch" class="btn btn-launch" disabled onclick="launchAntigravity()">
+          🚀 一键启动 Antigravity
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const CHECK_SLOTS = [
+      { id: 'proxy_core', title: '代理核心与系统代理', emoji: '🛡️' },
+      { id: 'tun_route', title: '真 TUN 虚拟网卡与全局防漏', emoji: '🧭' },
+      { id: 'node_and_lan', title: '节点状态与本地 Wi-Fi 健康', emoji: '📡' },
+      { id: 'ip_geo', title: '出口纯净度与 Google 地区定位', emoji: '🌏' },
+      { id: 'google_endpoints', title: 'Google 登录与反重力核心接口', emoji: '🔐' },
+      { id: 'stability_stress', title: '并发握手与防 EOF 长连接压测', emoji: '⚡' },
+      { id: 'local_audit', title: '反重力状态与零泄漏审计', emoji: '🐾', fullSpan: true }
+    ];
+
+    let currentVerdict = null;
+    let currentReport = null;
+    let rawItemsMap = {};
+    let currentEvtSource = null;
+    let completedCount = 0;
+    let isRunning = false;
+    let hideIp = false;
+
+    const HIDE_IP_STORAGE_KEY = 'antigravity_checker_hide_ip';
+
+    function maskIps(text) {
+      const s = String(text ?? '');
+      if (!hideIp) return s;
+      // Mask all IPv4 addresses except wildcard 0.0.0.0 (used in 0.0.0.0/0 route notation)
+      let out = s.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, (m) => (m === '0.0.0.0' ? m : '•••.•••.•••.•••'));
+      // Mask full & compressed IPv6 addresses without touching HH:MM:SS timestamps
+      out = out.replace(/(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,6}:(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?|::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?)/g, '••••:••••');
+      return out;
+    }
+
+    function syncHideIpControl() {
+      const chk = document.getElementById('chkHideIp');
+      const sw = document.getElementById('privacySwitch');
+      const lbl = document.getElementById('hideIpLabel');
+      if (chk) chk.checked = hideIp;
+      if (sw) sw.classList.toggle('active', hideIp);
+      if (lbl) lbl.textContent = hideIp ? '已隐藏 IP' : '隐藏 IP';
+    }
+
+    function toggleHideIp() {
+      hideIp = document.getElementById('chkHideIp').checked;
+      try { localStorage.setItem(HIDE_IP_STORAGE_KEY, hideIp ? '1' : '0'); } catch (_) {}
+      syncHideIpControl();
+      rerenderAll();
+      showToast(hideIp ? '🙈 已隐藏界面中的所有 IP 信息（截图安全）' : '👁️ 已恢复显示完整 IP 信息');
+    }
+
+    function rerenderAll() {
+      Object.values(rawItemsMap).forEach(renderCard);
+      if (currentReport) {
+        renderVerdict(currentReport);
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderInitialCards() {
+      const grid = document.getElementById('cardsGrid');
+      grid.innerHTML = CHECK_SLOTS.map(slot => `
+        <article id="card-${slot.id}" class="card ${slot.fullSpan ? 'full-span' : ''}">
+          <div class="card-head">
+            <div class="card-title-wrap">
+              <span class="card-emoji">${slot.emoji}</span>
+              <span class="card-title">${slot.title}</span>
+            </div>
+            <div class="card-right">
+              <span class="ms-tag" id="ms-${slot.id}">...</span>
+              <span class="pill pill-pending" id="pill-${slot.id}"><span class="spin">◌</span> 检测中</span>
+            </div>
+          </div>
+          <div class="card-summary" id="sum-${slot.id}">正在探测中，请稍候...</div>
+          <div class="card-advice" id="adv-${slot.id}"></div>
+          <button class="details-toggle" id="tog-${slot.id}" style="display:none" onclick="toggleDetails('${slot.id}')">查看详细数据 ▾</button>
+          <div class="details-box" id="det-${slot.id}"></div>
+        </article>
+      `).join('');
+    }
+
+    function toggleDetails(id) {
+      const box = document.getElementById('det-' + id);
+      const btn = document.getElementById('tog-' + id);
+      box.dataset.userToggled = '1';
+      const open = box.classList.toggle('open');
+      btn.textContent = open ? '收起详细数据 ▴' : '查看详细数据 ▾';
+    }
+
+    function updateCard(item) {
+      rawItemsMap[item.id] = item;
+      renderCard(item);
+    }
+
+    function renderCard(item) {
+      const card = document.getElementById('card-' + item.id);
+      if (!card) return;
+      card.classList.remove('s-pass', 's-warn', 's-fail');
+      card.classList.add('s-' + item.status);
+
+      const pill = document.getElementById('pill-' + item.id);
+      const map = {
+        pass: ['pill-pass', '✅ 通过'],
+        warn: ['pill-warn', '⚠️ 提醒'],
+        fail: ['pill-fail', '❌ 拦截']
+      };
+      const [cls, label] = map[item.status] || ['pill-pending', item.status];
+      pill.className = 'pill ' + cls;
+      pill.textContent = label;
+
+      document.getElementById('ms-' + item.id).textContent = item.latency_ms + 'ms';
+      document.getElementById('sum-' + item.id).textContent = maskIps(item.summary);
+      document.getElementById('adv-' + item.id).textContent = maskIps(item.advice || '');
+
+      const det = document.getElementById('det-' + item.id);
+      const tog = document.getElementById('tog-' + item.id);
+      if (item.details && item.details.length) {
+        const wasOpen = det.classList.contains('open');
+        det.innerHTML = item.details.map(line => `<div>${escapeHtml(maskIps(line))}</div>`).join('');
+        tog.style.display = 'inline-flex';
+        if (item.status === 'fail' && !wasOpen && !det.dataset.userToggled) {
+          det.classList.add('open');
+          tog.textContent = '收起详细数据 ▴';
+        }
+      }
+
+      // Live telemetry updates
+      const m = item.meta || {};
+      if (item.id === 'proxy_core' && m.client_name) {
+        document.getElementById('btnProxyClient').textContent = '☁️ 打开 ' + m.client_name;
+      } else if (item.id === 'ip_geo') {
+        document.getElementById('teleIp').textContent = m.ip ? `${maskIps(m.ip)} (${m.cf_loc || '-'})` : '不可达';
+        const glText = m.google_gl ? `${m.google_gl}${m.residential === true ? ' · 家宽' : (m.residential === false ? ' · 机房' : '')}` : '未知';
+        document.getElementById('teleGeo').textContent = glText;
+      } else if (item.id === 'node_and_lan') {
+        document.getElementById('teleNode').textContent = maskIps(m.global_node || '以出口 IP 为准');
+      } else if (item.id === 'stability_stress') {
+        document.getElementById('teleStress').textContent = `${m.burst_ok ?? 0}/${m.burst_total ?? 5} · 保活 ${m.keepalive_ok ?? 0}/${m.keepalive_total ?? 3}`;
+      } else if (item.id === 'local_audit') {
+        document.getElementById('teleLeak').textContent = m.agy_running
+          ? (m.direct_ext === 0 ? '运行中 · 0 泄漏' : `⚠️ ${m.direct_ext} 条直连`)
+          : '未启动 · 零风险';
+      }
+    }
+
+    function applyVerdict(report) {
+      currentReport = report;
+      renderVerdict(report);
+    }
+
+    function renderVerdict(report) {
+      const v = report.verdict;
+      currentVerdict = v;
+      document.getElementById('checkedAt').textContent = report.checked_at;
+      document.getElementById('totalMs').textContent = (report.total_ms / 1000).toFixed(1) + ' 秒';
+
+      const box = document.getElementById('verdictBox');
+      box.classList.remove('state-go', 'state-caution', 'state-block');
+      box.classList.add('state-' + v.level);
+
+      const lampMap = { go: '🟢', caution: '🟡', block: '🔴' };
+      document.getElementById('verdictLamp').textContent = lampMap[v.level] || '✦';
+      document.getElementById('verdictBadge').textContent = v.badge;
+      document.getElementById('verdictHeadline').textContent = maskIps(v.headline);
+      document.getElementById('verdictHint').textContent = maskIps(v.action_hint);
+
+      document.getElementById('cntPass').textContent = v.pass_count;
+      document.getElementById('cntWarn').textContent = v.warn_count;
+      document.getElementById('cntFail').textContent = v.fail_count;
+      document.getElementById('progressBar').style.width = '100%';
+
+      const forceWrap = document.getElementById('forceWrap');
+      const chkForce = document.getElementById('chkForce');
+      forceWrap.style.display = v.level === 'block' ? 'inline-flex' : 'none';
+
+      syncLaunchButton();
+    }
+
+    function syncLaunchButton() {
+      const btn = document.getElementById('btnLaunch');
+      btn.classList.remove('warn-mode', 'danger-mode');
+      if (isRunning || !currentVerdict) {
+        btn.disabled = true;
+        btn.textContent = '⏳ 体检进行中...';
+        return;
+      }
+      if (currentVerdict.level === 'go') {
+        btn.disabled = false;
+        btn.textContent = '🚀 一键启动 Antigravity';
+      } else if (currentVerdict.level === 'caution') {
+        btn.disabled = false;
+        btn.classList.add('warn-mode');
+        btn.textContent = '⚠️ 仍要启动 Antigravity';
+      } else {
+        const forced = document.getElementById('chkForce').checked;
+        btn.disabled = !forced;
+        btn.classList.add('danger-mode');
+        btn.textContent = forced ? '⚠️ 强制启动 Antigravity' : '🛑 已拦截（先修红灯）';
+      }
+    }
+
+    function startCheck() {
+      if (currentEvtSource) {
+        try { currentEvtSource.close(); } catch (_) {}
+      }
+      isRunning = true;
+      completedCount = 0;
+      currentVerdict = null;
+      currentReport = null;
+      rawItemsMap = {};
+      document.getElementById('chkForce').checked = false;
+
+      document.getElementById('btnRecheck').disabled = true;
+      document.getElementById('forceWrap').style.display = 'none';
+      document.getElementById('checkedAt').textContent = '检测中...';
+      document.getElementById('totalMs').textContent = '...';
+      document.getElementById('cntPass').textContent = '0';
+      document.getElementById('cntWarn').textContent = '0';
+      document.getElementById('cntFail').textContent = '0';
+      document.getElementById('progressBar').style.width = '10%';
+
+      const box = document.getElementById('verdictBox');
+      box.classList.remove('state-go', 'state-caution', 'state-block');
+      document.getElementById('verdictLamp').innerHTML = '<span class="spin">✦</span>';
+      document.getElementById('verdictBadge').textContent = '正在执行 7 项起飞前体检...';
+      document.getElementById('verdictHeadline').textContent = '猫猫正在逐项检查代理、TUN、出口纯度与 Google 握手稳定性...';
+      document.getElementById('verdictHint').textContent = '请稍等 3~5 秒，全部测完后再决定是否启动 Antigravity~';
+
+      ['teleIp','teleGeo','teleNode','teleStress','teleLeak'].forEach(id => {
+        document.getElementById(id).textContent = '检测中...';
+      });
+
+      renderInitialCards();
+      syncLaunchButton();
+
+      const es = new EventSource('/api/check/stream');
+      currentEvtSource = es;
+
+      es.addEventListener('item', (e) => {
+        const item = JSON.parse(e.data);
+        completedCount += 1;
+        updateCard(item);
+        const pct = Math.min(95, Math.round((completedCount / CHECK_SLOTS.length) * 90) + 5);
+        document.getElementById('progressBar').style.width = pct + '%';
+
+        // Update live counters
+        const cards = document.querySelectorAll('.card');
+        let p = 0, w = 0, f = 0;
+        cards.forEach(c => {
+          if (c.classList.contains('s-pass')) p++;
+          else if (c.classList.contains('s-warn')) w++;
+          else if (c.classList.contains('s-fail')) f++;
+        });
+        document.getElementById('cntPass').textContent = p;
+        document.getElementById('cntWarn').textContent = w;
+        document.getElementById('cntFail').textContent = f;
+      });
+
+      es.addEventListener('complete', (e) => {
+        const report = JSON.parse(e.data);
+        es.close();
+        isRunning = false;
+        document.getElementById('btnRecheck').disabled = false;
+        report.items.forEach(updateCard);
+        applyVerdict(report);
+      });
+
+      es.onerror = () => {
+        es.close();
+        if (isRunning) {
+          isRunning = false;
+          document.getElementById('btnRecheck').disabled = false;
+          showToast('实时检测连接中断，请点击「重新体检」重试');
+          syncLaunchButton();
+        }
+      };
+    }
+
+    async function launchAntigravity() {
+      const btn = document.getElementById('btnLaunch');
+      const closeAfter = document.getElementById('chkCloseAfter').checked;
+      btn.disabled = true;
+      btn.textContent = '🚀 正在拉起 Antigravity...';
+      try {
+        const res = await fetch('/api/launch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ close_after: closeAfter })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showToast('🚀 已启动 Antigravity！祝你顺风顺水喵~');
+          if (closeAfter) {
+            setTimeout(() => window.close(), 900);
+          } else {
+            setTimeout(syncLaunchButton, 1200);
+          }
+        } else {
+          showToast('❌ ' + (data.message || '启动失败'));
+          syncLaunchButton();
+        }
+      } catch (err) {
+        showToast('❌ 启动请求失败: ' + err);
+        syncLaunchButton();
+      }
+    }
+
+    async function openProxyClient() {
+      try {
+        const res = await fetch('/api/open-proxy', { method: 'POST' });
+        const data = await res.json();
+        const name = data.client || '代理客户端';
+        showToast(data.ok ? `☁️ 已唤起 ${name}，切好节点等 5 秒再点「重新体检」~` : '❌ ' + data.message);
+      } catch (err) {
+        showToast('❌ 无法启动代理客户端: ' + err);
+      }
+    }
+
+    // Heartbeat keeps server alive while window is open; closing window stops server cleanly
+    setInterval(() => {
+      fetch('/api/heartbeat', { method: 'POST' }).catch(() => {});
+    }, 2500);
+
+    window.addEventListener('pagehide', () => {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/shutdown');
+      }
+    });
+
+    // Restore persisted Hide-IP setting and auto-run check on open
+    window.addEventListener('DOMContentLoaded', () => {
+      try { hideIp = localStorage.getItem(HIDE_IP_STORAGE_KEY) === '1'; } catch (_) {}
+      syncHideIpControl();
+      startCheck();
+    });
+  </script>
+</body>
+</html>
