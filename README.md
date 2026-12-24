@@ -53,8 +53,8 @@
 
 ### 1. 下载代码
 ```powershell
-git clone https://github.com/zekia0104/antifravity-Checker.git
-cd antifravity-Checker
+git clone https://github.com/zekia0104/Antigravity-Checker.git
+cd Antigravity-Checker
 ```
 
 ### 2. 直接运行
