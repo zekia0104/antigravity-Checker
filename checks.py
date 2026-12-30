@@ -453,6 +453,87 @@ def check_proxy_core(env: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _fast_probe_tun_and_routes(tun_keywords: tuple[str, ...]) -> tuple[str, str, str, list[dict[str, Any]], bool]:
+    """Ultra-fast language-independent native probe using netsh + route print (<300ms)."""
+    nic_name = ""
+    nic_status = "Missing"
+    nic_desc = ""
+    routes: list[dict[str, Any]] = []
+
+    rc_r, out_r, _ = _run_cmd(["route", "print", "0.0.0.0"], timeout=5.0)
+    if rc_r != 0 or not out_r:
+        return nic_name, nic_status, nic_desc, routes, False
+
+    # Language-independent parsing: match interface list lines & 5-column active default routes
+    # (Persistent routes only have 4 columns, so checking len(parts) >= 5 skips them cleanly)
+    for line in out_r.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        m_if = re.match(r"^\d+\.\.\.[^.]*\.+\s*(.+)$", s)
+        if m_if and not nic_desc:
+            desc = m_if.group(1).strip()
+            if any(k in desc.lower() for k in tun_keywords):
+                nic_desc = desc
+            continue
+        parts = s.split()
+        if (
+            len(parts) >= 5
+            and parts[0] == "0.0.0.0"
+            and parts[1] == "0.0.0.0"
+            and parts[4].isdigit()
+            and re.match(r"^\d{1,3}(?:\.\d{1,3}){3}$", parts[2])
+            and re.match(r"^\d{1,3}(?:\.\d{1,3}){3}$", parts[3])
+        ):
+            gw, iface_ip, metric_s = parts[2], parts[3], parts[4]
+            is_tun = gw.startswith(("198.18.", "172.19.")) or iface_ip.startswith(("198.18.", "172.19."))
+            routes.append(
+                {
+                    "NextHop": gw,
+                    "Alias": "TUN" if is_tun else iface_ip,
+                    "RouteMetric": int(metric_s),
+                    "IfMetric": 0,
+                    "EffMetric": int(metric_s),
+                }
+            )
+    routes.sort(key=lambda r: int(r.get("EffMetric", 99999)))
+
+    # Inspect netsh for friendly interface name & Connected status
+    rc_n, out_n, _ = _run_cmd(["netsh", "interface", "show", "interface"], timeout=5.0)
+    if rc_n == 0 and out_n:
+        for line in out_n.splitlines():
+            s = line.strip()
+            parts = re.split(r"\s{2,}", s)
+            if len(parts) >= 4:
+                state_l = parts[1].lower()
+                if_name = parts[3].strip()
+                if any(k in if_name.lower() for k in tun_keywords):
+                    nic_name = if_name
+                    is_up = (
+                        ("connected" in state_l and "dis" not in state_l)
+                        or ("已连接" in parts[1])
+                        or ("已連線" in parts[1])
+                    )
+                    nic_status = "Up" if is_up else parts[1]
+                    if nic_status == "Up":
+                        break
+
+    # Deduplicate & annotate TUN route alias cleanly
+    has_tun_route = any(
+        str(r.get("NextHop", "")).startswith(("198.18.", "172.19.")) for r in routes
+    )
+    if has_tun_route and (nic_desc or nic_name):
+        if nic_status == "Missing":
+            nic_status = "Up"
+        if not nic_name:
+            nic_name = nic_desc or "TUN"
+        for r in routes:
+            if str(r.get("NextHop", "")).startswith(("198.18.", "172.19.")):
+                r["Alias"] = nic_name
+
+    return nic_name, nic_status, nic_desc, routes, True
+
+
 def check_tun_and_config(env: dict[str, Any]) -> dict[str, Any]:
     """Check 2: Real TUN adapter, default route priority, and Clash/Mihomo config flags (read-only)."""
     t0 = time.time()
@@ -477,7 +558,19 @@ def check_tun_and_config(env: dict[str, Any]) -> dict[str, Any]:
         except Exception:
             pass
 
-    ps_code = r"""
+    tun_keywords = ("meta", "mihomo", "clash", "cutecloud", "flclash", "verge", "sing", "wintun", "utun", "nyanpasu", "tun")
+
+    # Fast native path (<150ms) to avoid PowerShell CIM cold-start timeouts
+    nic_name, nic_status, nic_desc, routes, fast_ok = _fast_probe_tun_and_routes(tun_keywords)
+    probe_error = False
+
+    # Fallback to PowerShell only when fast native probe didn't find an active TUN adapter + route
+    has_fast_tun = (
+        nic_status.lower() == "up"
+        and any(str(r.get("NextHop", "")).startswith(("198.18.", "172.19.")) for r in routes)
+    )
+    if not has_fast_tun:
+        ps_code = r"""
 $patterns = @('*Meta*','*Mihomo*','*Clash*','*CuteCloud*','*FlClash*','*Verge*','*Sing-Box*','*singbox*','*Wintun*','*utun*','*Nyanpasu*','*v2rayN*')
 $nic = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object {
   $hit = $false
@@ -516,27 +609,24 @@ if ($nic) {
   Routes = $routeObjs
 } | ConvertTo-Json -Depth 4 -Compress
 """
-    rc, out, _ = _run_ps(ps_code, timeout=8.0)
-    nic_name = ""
-    nic_status = "Missing"
-    nic_desc = ""
-    routes: list[dict[str, Any]] = []
-    if rc == 0 and out.strip():
-        try:
-            data = json.loads(out.strip())
-            nic_name = data.get("NicName", "")
-            nic_status = data.get("NicStatus", "Missing")
-            nic_desc = data.get("NicDesc", "")
-            r_raw = data.get("Routes", [])
-            if isinstance(r_raw, dict):
-                routes = [r_raw]
-            elif isinstance(r_raw, list):
-                routes = [r for r in r_raw if isinstance(r, dict)]
-        except Exception:
-            pass
+        rc, out, _ = _run_ps(ps_code, timeout=18.0)
+        if rc == 0 and out.strip():
+            try:
+                data = json.loads(out.strip())
+                nic_name = data.get("NicName", "")
+                nic_status = data.get("NicStatus", "Missing")
+                nic_desc = data.get("NicDesc", "")
+                r_raw = data.get("Routes", [])
+                if isinstance(r_raw, dict):
+                    routes = [r_raw]
+                elif isinstance(r_raw, list):
+                    routes = [r for r in r_raw if isinstance(r, dict)]
+            except Exception:
+                probe_error = not fast_ok
+        else:
+            probe_error = not fast_ok
 
     tun_up = nic_status.lower() == "up"
-    tun_keywords = ("meta", "mihomo", "clash", "cutecloud", "flclash", "verge", "sing", "wintun", "utun", "nyanpasu", "tun")
     tun_route = None
     lan_gw = None
     for r in routes:
@@ -572,6 +662,10 @@ if ($nic) {
         status = "fail"
         summary = "警告：代理客户端当前处于直连 (DIRECT) 模式！"
         advice = "千万不要现在登录！请先在代理客户端把出站模式切回「全局 (Global)」，再重新体检。"
+    elif probe_error:
+        status = "warn"
+        summary = "系统网卡信息查询超时，未能完成 TUN 检测"
+        advice = "这可能是系统临时繁忙导致的查询超时，请点击「重新体检」再测一次。"
     elif not tun_up or not tun_route:
         status = "fail"
         summary = "真 TUN 虚拟网卡未生效，存在子进程绕过代理风险"
@@ -1190,7 +1284,7 @@ if ($pids.Count -gt 0) {{
   DirectList = $directList
 }} | ConvertTo-Json -Compress
 """
-    rc, out, _ = _run_ps(ps_code, timeout=7.0)
+    # Fast check via tasklist first; skip slow PowerShell when Antigravity isn't running yet
     running = False
     proc_count = 0
     total = 0
@@ -1198,19 +1292,25 @@ if ($pids.Count -gt 0) {{
     via_tun = 0
     direct_ext = 0
     direct_list: list[str] = []
-    if rc == 0 and out.strip():
-        try:
-            d = json.loads(out.strip())
-            running = bool(d.get("Running"))
-            proc_count = int(d.get("ProcCount", 0))
-            total = int(d.get("Total", 0))
-            via_proxy = int(d.get("ViaProxy", 0))
-            via_tun = int(d.get("ViaTun", 0))
-            direct_ext = int(d.get("DirectExt", 0))
-            dl = d.get("DirectList") or []
-            direct_list = [dl] if isinstance(dl, str) else list(dl)
-        except Exception:
-            pass
+
+    fast_procs = _get_running_process_set()
+    agy_running_fast = any(("antigravity" in p or "language_server" in p) for p in fast_procs)
+
+    if agy_running_fast:
+        rc, out, _ = _run_ps(ps_code, timeout=15.0)
+        if rc == 0 and out.strip():
+            try:
+                d = json.loads(out.strip())
+                running = bool(d.get("Running"))
+                proc_count = int(d.get("ProcCount", 0))
+                total = int(d.get("Total", 0))
+                via_proxy = int(d.get("ViaProxy", 0))
+                via_tun = int(d.get("ViaTun", 0))
+                direct_ext = int(d.get("DirectExt", 0))
+                dl = d.get("DirectList") or []
+                direct_list = [dl] if isinstance(dl, str) else list(dl)
+            except Exception:
+                running = True
 
     last_log_note = "暂无历史日志"
     if ls_log.exists():
